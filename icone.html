@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ícones do Minhas Contas</title>
+<style>
+  body { font: 16px system-ui, sans-serif; margin: 24px; color: #17201c }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-end }
+  figure { margin: 0; text-align: center }
+  canvas { width: 128px; height: 128px; border: 1px solid #ccc }
+  button { margin-top: 8px; padding: 10px 14px; font: inherit; border-radius: 10px; border: 0; background: #0b7a57; color: #fff }
+</style>
+</head>
+<body>
+<h1>Ícones do Minhas Contas</h1>
+<p>Baixe os três arquivos e envie-os ao repositório (Add file › Upload files), com estes nomes exatos.</p>
+<div class="row" id="icons"></div>
+<script>
+  const ICONS = [['icon-192.png', 192, 0.62], ['icon-512.png', 512, 0.62], ['icon-maskable-512.png', 512, 0.5]];
+  for (const [name, size, frac] of ICONS) {
+    const c = document.createElement('canvas');
+    c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = '#0b7a57';
+    g.fillRect(0, 0, size, size);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.font = `${Math.round(size * frac)}px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif`;
+    g.fillText('💰', size / 2, size / 2 + size * 0.04);
+    const fig = document.createElement('figure');
+    const b = document.createElement('button');
+    b.textContent = '⬇ ' + name;
+    b.onclick = () => c.toBlob(blob => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }, 'image/png');
+    const cap = document.createElement('figcaption');
+    cap.append(b);
+    fig.append(c, cap);
+    document.getElementById('icons').append(fig);
+  }
+</script>
+</body>
+</html>
