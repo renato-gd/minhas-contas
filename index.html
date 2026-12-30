@@ -322,6 +322,7 @@
   .rchart .curbg { fill: var(--brand-l) }
   .rchart .grid { stroke: var(--line); stroke-width: 1 }
   .rnote { font-size: .8rem; color: var(--muted); margin: 6px 0 0 }
+  .inv-add { width: 100%; margin-bottom: 12px } .sal-row small { display: block; color: var(--muted); font-size: .78rem; margin-top: 2px } .sal-row small.in { color: var(--in) } .sal-row small.out { color: var(--out) }
   .rnote b.up, .cmp .dl b.up { color: var(--out) } .rnote b.down, .cmp .dl b.down { color: var(--in) }
   .cmp { display: grid; grid-template-columns: 30px 1fr auto; gap: 3px 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line) }
   .cmp .ico { grid-row: span 3 }
@@ -619,6 +620,7 @@
   <div class="appbar-row">
     <span class="logo" aria-hidden="true"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/><path d="M6 6l9-3 1.5 3"/></svg></span>
     <div class="titles"><small>Minhas contas</small><h1 id="tabTitle">Novo lançamento</h1></div>
+    <button id="invBtn" type="button" class="round help-btn" aria-controls="investimentos" aria-pressed="false" data-title="Investimentos" aria-label="Investimentos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg></button>
     <button id="repBtn" type="button" class="round help-btn" aria-controls="relatorios" aria-pressed="false" data-title="Relatórios" aria-label="Relatórios e gráficos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg></button>
     <button id="helpBtn" type="button" class="round help-btn" aria-controls="ajuda" aria-pressed="false" data-title="Ajuda" aria-label="Ajuda: como lançar">?</button>
   </div>
@@ -900,6 +902,16 @@
   <div id="rCards" class="hero"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   <div id="rBody"></div>
 </section>
+<section id="investimentos" hidden>
+  <div class="mstep">
+    <button type="button" id="iPrev" class="round" aria-label="Mês anterior"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <input id="iMonth" type="month" autocomplete="off" aria-label="Mês">
+    <button type="button" id="iNext" class="round" aria-label="Próximo mês"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+  </div>
+  <button id="iSaldo" type="button" class="primary inv-add">＋ Saldo da semana</button>
+  <div id="iCards" class="hero"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+  <div id="iBody"></div>
+</section>
 <section id="ajuda" class="help" hidden>
   <p class="help-intro">Toque em um assunto para ver o passo a passo. <b>Regra de ouro:</b> só entra nos <b>meus gastos/receitas</b> o que é meu;
     o que é de outra pessoa vai para o <b>saldo dela</b> (aba Pessoas).</p>
@@ -995,6 +1007,13 @@
       <li>Entra na conta, mas não conta como receita nem vai para o saldo de ninguém.</li></ol>
   </div></details>
 
+  <details class="more"><summary><span class="sic">💹</span><span>Investimentos (saldo da semana e rendimentos)</span></summary><div class="more-body">
+    <ol><li>Toque no botão das moedas, no topo (ao lado do 📈 Relatórios).</li>
+      <li>Toda semana: <span class="path">＋ Saldo da semana</span>, digite o saldo que cada banco mostra e salve (em branco = não atualiza; salvar de novo no mesmo dia corrige).</li>
+      <li>Dinheiro que sai da conta para o investimento: <span class="path">Lançar › 📈 Aplicar</span>; volta para a conta: <span class="path">📉 Resgatar</span>. O rendimento já desconta esses movimentos.</li>
+      <li>Rendimento = saldo − (saldo anterior + aplicações − resgates). Mostra mês, ano, por instituição, patrimônio e histórico desde o início (inclusive as encerradas).</li></ol>
+    <p class="muted">O histórico veio da sua planilha de investimentos (aba <b>Investimentos</b> da planilha). Nada do histórico mexe nos saldos das contas.</p>
+  </div></details>
   <h2 class="help-sec">Outros</h2>
   <details class="more"><summary><span class="sic">⏳</span><span>Dar baixa (paguei / recebi algo pendente)</span></summary><div class="more-body">
     <ol><li><span class="path">Pendências</span> › escolha o mês (atrasadas ficam sempre no topo).</li>
@@ -1170,6 +1189,23 @@
     </div>
   </form>
 </dialog>
+<dialog id="salDlg" aria-labelledby="salTitle">
+  <form id="sal">
+    <div class="sheet-head"><h2 id="salTitle">Saldo da semana</h2><button type="button" class="round" data-close aria-label="Fechar">✕</button></div>
+    <p class="sheet-info">Informe o saldo que cada banco mostra hoje (deixe em branco o que não quiser atualizar). O rendimento é calculado sozinho,
+      descontando as aplicações e resgates lançados no app.</p>
+    <div class="box">
+      <label class="fld"><span class="lbl">📅 Data</span><input name="data" type="date" required></label>
+      <div id="salRows"></div>
+      <p id="salTotal" class="adj-diff muted"></p>
+    </div>
+    <p class="dlg-status" role="status" aria-live="polite"></p>
+    <div class="sheet-actions">
+      <button class="primary" type="submit">💾 Salvar saldos</button>
+      <button type="button" class="ghost" data-close>Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="apiDlg" aria-labelledby="apiTitle">
   <form id="api">
     <div class="sheet-head"><h2 id="apiTitle">🔗 Conectar à planilha</h2><button type="button" class="round" data-close aria-label="Fechar">✕</button></div>
@@ -1212,7 +1248,7 @@
   let reuseId;
   let loadVersion = 0;
   // Deve ser igual a VERSAO no Code.gs.
-  const VERSAO = '2026-12-29t';
+  const VERSAO = '2026-12-30u';
   let dueTouched = false;
   let paidTouched = false;
   let editing;
@@ -1252,7 +1288,7 @@
   // Carregar com recorrências, os relatórios e as gravações em lote (baixa, edição de série, efetivar parcelas) podem demorar mais.
   const TIMEOUTS = { carregar: 45000, gerarRecorrencias: 60000, atualizarRelatorios: 90000, tornarFixo: 60000, salvar: 60000,
     baixarEmLote: 60000, editarLancamento: 60000, ajustarSaldo: 60000, pagarFatura: 60000,
-    lancamento: 45000, adicionarCadastro: 45000, salvarPreferencias: 45000, relatorio: 45000, extratoMeu: 45000 };
+    lancamento: 45000, adicionarCadastro: 45000, salvarPreferencias: 45000, relatorio: 45000, extratoMeu: 45000, investimentos: 45000, salvarSaldosInvest: 60000 };
   function call(method, ...args) {
     let timer;
     const timeout = new Promise((ok, fail) => {
@@ -3473,7 +3509,7 @@
   async function run(work) {
     if (busy) return;
     busy = true;
-    const forms = [form, edit, $('pay'), $('adj'), $('inv'), $('cob')];
+    const forms = [form, edit, $('pay'), $('adj'), $('inv'), $('cob'), $('sal')];
     forms.forEach(f => { f.inert = true; });
     syncButtons();
     try { await work(); } catch (error) { showError(error); }
@@ -3505,14 +3541,14 @@
     showType();
   }
 
-  const navButton = tab => document.querySelector(`nav [aria-controls="${tab}"]`) || (tab === 'ajuda' ? $('helpBtn') : tab === 'relatorios' ? $('repBtn') : null);
+  const navButton = tab => document.querySelector(`nav [aria-controls="${tab}"]`) || (tab === 'ajuda' ? $('helpBtn') : tab === 'relatorios' ? $('repBtn') : tab === 'investimentos' ? $('invBtn') : null);
   // keepPeriod: mantém o período escolhido (ex.: Resumo › categoria abre a lista do mesmo período).
   function selectTab(tab, push, keepPeriod) {
     const button = navButton(tab);
     if (!button) return;
     if (push && tab !== currentTab) pushHistory({ mc: 'tab', tab, depth: 0 });
     currentTab = tab;
-    document.querySelectorAll('nav button, #helpBtn, #repBtn').forEach(b => {
+    document.querySelectorAll('nav button, #helpBtn, #repBtn, #invBtn').forEach(b => {
       b.setAttribute('aria-pressed', String(b === button));
       $(b.getAttribute('aria-controls')).hidden = b !== button;
     });
@@ -3527,6 +3563,7 @@
     if (tab === 'pessoas' && $('pMonth').value !== now) { $('pMonth').value = now; renderPeople(); }
     if (tab === 'pendencias' && $('pendMonth').value !== now) { $('pendMonth').value = now; renderPending(); }
     if (tab === 'relatorios') { if (!$('rMonth').value) $('rMonth').value = now; renderReports(); }
+    if (tab === 'investimentos') { if (!$('iMonth').value) $('iMonth').value = now; renderInvest(); }
     if (['lista', 'resumo'].includes(tab) && !keepPeriod && !(period.mode === 'mes' && period.from === now)) {
       setPeriod('mes', now);
       navigate().catch(showError);
@@ -3558,7 +3595,224 @@
   $('rPrev').addEventListener('click', () => { $('rMonth').value = addMonths($('rMonth').value || currentMonth(), -1); renderReports(); });
   $('rNext').addEventListener('click', () => { $('rMonth').value = addMonths($('rMonth').value || currentMonth(), 1); renderReports(); });
   $('rMonth').addEventListener('change', () => { if (state) renderReports(); });
-  try { history.replaceState({ mc: 'tab', tab: currentTab, depth: 0 }, ''); } catch (error) { /* histórico indisponível */ }
+  // ---------- 📈 Investimentos (aba do cabeçalho; dados calculados na planilha, carregados ao abrir) ----------
+  let invData = null, invErr = '', invLoading = false;
+  const pctTxt = p => (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p * 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+  const signed = v => (v > 0 ? '+' : v < 0 ? '−' : '') + reais(Math.abs(v));
+  const compound = list => list.reduce((g, p) => g * (1 + p), 1) - 1;
+  function loadInvest(force) {
+    if (invLoading || (invData && !force)) return;
+    invLoading = true;
+    invErr = '';
+    call('investimentos')
+      .then(r => { invData = r; })
+      .catch(err => { invErr = err && err.offline ? 'Sem conexão com a planilha.' : (err && err.message) || String(err); })
+      .finally(() => { invLoading = false; if (currentTab === 'investimentos') renderInvest(); });
+  }
+  const invActive = () => invData ? invData.inst.filter(x => x.saldo > 0) : [];
+  function renderInvest() {
+    if (!state) return;
+    $('iSaldo').disabled = !invData;
+    if (invErr) {
+      $('iCards').replaceChildren();
+      $('iBody').replaceChildren(rBox('Não foi possível carregar', node('p', invErr, 'muted'), button('Tentar de novo', 'primary', () => loadInvest(true))));
+      return;
+    }
+    if (!invData) {
+      loadInvest();
+      $('iCards').replaceChildren(...[0, 1, 2, 3].map(() => node('div', '', 'sk')));
+      const sk = node('div', '', 'sk');
+      sk.style.height = '180px';
+      $('iBody').replaceChildren(sk);
+      return;
+    }
+    const d = invData, m = $('iMonth').value || currentMonth();
+    if (!d.meses.some(x => x.saldo || x.lucro)) {
+      $('iCards').replaceChildren();
+      $('iBody').replaceChildren(rBox('Nenhum investimento ainda', node('p',
+        'Importe o histórico pela planilha: menu Finanças pessoais › Investimentos: importar histórico (cole o link da sua planilha de investimentos).', 'muted')));
+      return;
+    }
+    const byMes = new Map(d.meses.map(x => [x.mes, x]));
+    const blank = { mes: m, saldo: 0, lucro: 0, pct: 0, aportes: 0, retiradas: 0, por: {} };
+    const cur = byMes.get(m) || blank;
+    const months = [...Array(12)].map((_, i) => byMes.get(addMonths(m, i - 11)) || { ...blank, mes: addMonths(m, i - 11) });
+    const year = m.slice(0, 4);
+    const ytd = d.meses.filter(x => x.mes.startsWith(year) && x.mes <= m);
+    const yLucro = ytd.reduce((s, x) => s + x.lucro, 0), yPct = compound(ytd.map(x => x.pct));
+    const pick = mes => { $('iMonth').value = mes; renderInvest(); };
+    const total = d.inst.reduce((s, x) => s + x.saldo, 0);
+    const lastDate = d.inst.filter(x => x.saldo > 0).map(x => x.data).sort().pop();
+    const cards = [
+      ['💰', 'Patrimônio hoje', total, lastDate ? `último saldo informado em ${br(lastDate)}` : '', 'wide big'],
+      ['📈', `Rendimento ${brMonth(m)}`, cur.lucro, pctTxt(cur.pct), cur.lucro < 0 ? 'bad' : 'good'],
+      ['🗓️', `Rendimento ${year}`, yLucro, `${pctTxt(yPct)} no ano`, yLucro < 0 ? 'bad' : 'good'],
+      ['🔁', `Aportes − retiradas ${brMonth(m)}`, cur.aportes - cur.retiradas, `aportes ${reais(cur.aportes)} • retiradas ${reais(cur.retiradas)}`, 'info']
+    ];
+    $('iCards').replaceChildren(...cards.map(([pic, name, value, txt, cls]) => {
+      const card = node('div', '', 'card ' + cls);
+      const head = node('span', '', 'ch');
+      head.append(node('i', pic), name);
+      card.append(head, node('strong', reais(value)));
+      if (txt) card.append(node('em', txt));
+      return card;
+    }));
+    const out = [];
+    const line = (label, sub, value, cls) => {
+      const l = node('div', '', 'line'), s = node('span', label);
+      if (sub) s.append(node('small', sub));
+      l.append(s, node('strong', value, cls));
+      return l;
+    };
+    // 1. Rendimento mês a mês (12 meses até o escolhido).
+    const sum12 = months.reduce((s, x) => s + x.lucro, 0);
+    const hist = node('div', '', 'list');
+    hist.append(...[...months].reverse().filter(x => x.saldo || x.lucro).map(x =>
+      line(brMonth(x.mes), `${pctTxt(x.pct)} • patrimônio ${reais(x.saldo)}${x.aportes || x.retiradas ? ` • aportes ${reais(x.aportes)} • retiradas ${reais(x.retiradas)}` : ''}`,
+        signed(x.lucro), x.lucro < 0 ? 'out' : 'in')));
+    const histBox = node('details', '', 'sub-details');
+    histBox.append(node('summary', 'Ver mês a mês'), hist);
+    out.push(rBox('📈 Rendimento por mês',
+      barChart(months, x => x.lucro, { color: 'var(--in)', current: m, onPick: pick }),
+      note(`12 meses: ${signed(sum12)} (${pctTxt(compound(months.map(x => x.pct)))}). Meses negativos aparecem sem barra. Toque num mês para vê-lo.`),
+      histBox));
+    // 2. Por instituição no mês escolhido (ranking pelo rendimento %).
+    const insts = Object.entries(cur.por).map(([nome, [saldo, lucro, pct]]) => ({ nome, saldo, lucro, pct }))
+      .filter(x => x.saldo || x.lucro).sort((a, b) => b.pct - a.pct);
+    const yearBy = new Map();
+    ytd.forEach(x => Object.entries(x.por).forEach(([nome, [, lucro, pct]]) => {
+      const y = yearBy.get(nome) || { lucro: 0, g: 1 };
+      y.lucro += lucro; y.g *= 1 + pct;
+      yearBy.set(nome, y);
+    }));
+    out.push(rBox(`🏦 Por instituição • ${brMonth(m)}`,
+      ...(insts.length ? insts.map((x, i) => {
+        const y = yearBy.get(x.nome);
+        return line(`${i === 0 && insts.length > 1 ? '🥇 ' : ''}${x.nome}`,
+          `${pctTxt(x.pct)} no mês • saldo ${reais(x.saldo)}${y ? ` • ${year}: ${signed(y.lucro)} (${pctTxt(y.g - 1)})` : ''}`,
+          signed(x.lucro), x.lucro < 0 ? 'out' : 'in');
+      }) : [empty('💤', 'Sem movimento neste mês.')]),
+      note('Ordenado pelo rendimento % do mês (cada semana rende sobre o saldo do início dela).')));
+    // 3. Patrimônio (12 meses).
+    out.push(rBox('💰 Evolução do patrimônio',
+      barChart(months, x => x.saldo, { color: 'var(--brand)', current: m, onPick: pick,
+        lines: [{ value: x => x.aportes, color: 'var(--ppl)' }] }),
+      legendOf([['var(--brand)', 'Patrimônio no fim do mês'], ['var(--ppl)', 'Aportes', true]])));
+    // 4. Ano a ano.
+    const years = [...new Set(d.meses.map(x => x.mes.slice(0, 4)))].reverse();
+    out.push(rBox('🗓️ Ano a ano', ...years.map(y => {
+      const ms = d.meses.filter(x => x.mes.startsWith(y));
+      const lucro = ms.reduce((s, x) => s + x.lucro, 0), ap = ms.reduce((s, x) => s + x.aportes, 0), rt = ms.reduce((s, x) => s + x.retiradas, 0);
+      return line(y, `${pctTxt(compound(ms.map(x => x.pct)))} • aportes ${reais(ap)} • retiradas ${reais(rt)} • fim ${reais(ms[ms.length - 1].saldo)}`,
+        signed(lucro), lucro < 0 ? 'out' : 'in');
+    })));
+    // 5. Histórico por instituição (inclusive as encerradas).
+    const all = new Map();
+    d.meses.forEach(x => Object.entries(x.por).forEach(([nome, [, lucro, pct]]) => {
+      const a = all.get(nome) || { lucro: 0, g: 1, de: x.mes, ate: x.mes };
+      a.lucro += lucro; a.g *= 1 + pct; a.ate = x.mes;
+      all.set(nome, a);
+    }));
+    const live = new Map(d.inst.map(x => [x.nome, x]));
+    out.push(rBox('🏆 Desde o início, por instituição', ...[...all].sort((a, b) => b[1].lucro - a[1].lucro).map(([nome, a]) => {
+      const i = live.get(nome), ativa = i && i.saldo > 0;
+      const anos = Math.max(1 / 12, (Number(a.ate.slice(0, 4)) * 12 + Number(a.ate.slice(5)) - Number(a.de.slice(0, 4)) * 12 - Number(a.de.slice(5)) + 1) / 12);
+      return line(`${nome}${ativa ? '' : ' (encerrada)'}`,
+        `${brMonth(a.de)} a ${ativa ? 'hoje' : brMonth(a.ate)} • ${pctTxt(a.g - 1)} acumulado • ${pctTxt(Math.pow(a.g, 1 / anos) - 1)} ao ano${ativa ? ` • saldo ${reais(i.saldo)}` : ''}`,
+        signed(a.lucro), a.lucro < 0 ? 'out' : 'in');
+    })));
+    // 6. Últimas semanas de cada instituição ativa.
+    const weeks = invActive().filter(x => x.semanas.length).map(x => {
+      const det = node('details', '', 'sub-details');
+      const l = node('div', '', 'list');
+      l.append(...x.semanas.map(w => line(br(w.data), `saldo ${reais(w.saldo)} • ${pctTxt(w.pct)}`, signed(w.rend), w.rend < 0 ? 'out' : 'in')));
+      det.append(node('summary', `${x.nome} • ${reais(x.saldo)}`), l);
+      return det;
+    });
+    if (weeks.length) out.push(rBox('🗒️ Últimas semanas', ...weeks));
+    out.push(note(`Aportes e retiradas a partir de ${br(d.corte)} vêm das 📈 Aplicações e 📉 Resgates lançados no app; antes disso, do histórico importado.`));
+    $('iBody').replaceChildren(...out);
+  }
+  let invBefore = 'resumo';
+  $('invBtn').addEventListener('click', () => {
+    if (currentTab === 'investimentos') return selectTab(invBefore, true);
+    invBefore = currentTab;
+    loadInvest(true);
+    selectTab('investimentos', true);
+  });
+  $('iPrev').addEventListener('click', () => { $('iMonth').value = addMonths($('iMonth').value || currentMonth(), -1); renderInvest(); });
+  $('iNext').addEventListener('click', () => { $('iMonth').value = addMonths($('iMonth').value || currentMonth(), 1); renderInvest(); });
+  $('iMonth').addEventListener('change', () => { if (state) renderInvest(); });
+  // Saldo da semana: uma linha por instituição ativa; em branco = não atualiza.
+  const sal = $('sal');
+  const salId = { snap: '', id: '' };
+  function salPreview() {
+    let sum = 0, n = 0;
+    sal.querySelectorAll('.sal-row').forEach(row => {
+      const x = invActive().find(i => i.nome === row.dataset.inst), v = row.querySelector('input').value.trim(), hint = row.querySelector('small');
+      const c = v ? asCents(v) : NaN;
+      if (!v || !Number.isFinite(c)) {
+        hint.textContent = `último: ${reais(x.ultimo || x.saldo)}${x.data ? ` em ${br(x.data)}` : ''}`;
+        hint.className = '';
+        sum += x.saldo;
+        return;
+      }
+      n++;
+      sum += c;
+      const diff = c - x.saldo;
+      hint.textContent = `${signed(diff)} desde o último saldo${x.saldo > 0 ? ` (${pctTxt(diff / x.saldo)})` : ''}`;
+      hint.className = diff < 0 ? 'out' : 'in';
+    });
+    $('salTotal').textContent = n ? `Patrimônio com estes saldos: ${reais(sum)}.` : '';
+  }
+  $('iSaldo').addEventListener('click', () => {
+    if (!invData) return;
+    sal.reset();
+    sal.elements.namedItem('data').value = state.hoje;
+    sal.elements.namedItem('data').max = state.hoje;
+    $('salRows').replaceChildren(...invActive().map(x => {
+      const row = node('label', '', 'fld sal-row');
+      row.dataset.inst = x.nome;
+      const input = node('input');
+      input.inputMode = 'decimal';
+      input.autocomplete = 'off';
+      input.placeholder = reais(x.ultimo || x.saldo);
+      const lbl = node('span', '🏦 ' + x.nome, 'lbl');
+      row.append(lbl, input, node('small'));
+      return row;
+    }));
+    if (!invActive().length) $('salRows').append(empty('💤', 'Nenhuma instituição com saldo. Lance uma 📈 Aplicação primeiro.'));
+    salPreview();
+    openDialog($('salDlg'));
+  });
+  sal.addEventListener('input', salPreview);
+  sal.addEventListener('submit', event => {
+    event.preventDefault();
+    if (busy) return;
+    const data = sal.elements.namedItem('data').value, saldos = {};
+    let bad = '';
+    sal.querySelectorAll('.sal-row').forEach(row => {
+      const v = row.querySelector('input').value.trim();
+      if (!v) return;
+      const c = asCents(v);
+      if (!Number.isFinite(c) || c < 0) bad = row.dataset.inst;
+      else saldos[row.dataset.inst] = (c / 100).toFixed(2);
+    });
+    if (!data) return status('Escolha a data.', true);
+    if (bad) return status(`Saldo de ${bad}: valor inválido.`, true);
+    if (!Object.keys(saldos).length) return status('Informe o saldo de pelo menos uma instituição.', true);
+    const snap = JSON.stringify([data, saldos]);
+    if (salId.snap !== snap) Object.assign(salId, { snap, id: crypto.randomUUID() });
+    run(async () => {
+      status('Salvando saldos…');
+      const r = await call('salvarSaldosInvest', { id: salId.id, data, saldos });
+      $('salDlg').close();
+      if (r.dados) invData = r.dados;
+      salId.snap = '';
+      renderInvest();
+      status(r.repetido ? 'Estes saldos já estavam salvos.' : `${r.quantidade} saldo(s) salvo(s)${r.corrigidos ? ` (${r.corrigidos} corrigido(s) no mesmo dia)` : ''}.`);
+    });
+  });  try { history.replaceState({ mc: 'tab', tab: currentTab, depth: 0 }, ''); } catch (error) { /* histórico indisponível */ }
   form.addEventListener('input', () => { preview(); hint(); });
   // Somas no valor: "＋" acrescenta o sinal sem fechar o teclado; ao sair do campo ou salvar, vira o resultado.
   $('plusBtn').addEventListener('pointerdown', event => event.preventDefault());
