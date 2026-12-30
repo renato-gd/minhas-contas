@@ -908,6 +908,7 @@
     <input id="iMonth" type="month" autocomplete="off" aria-label="Mês">
     <button type="button" id="iNext" class="round" aria-label="Próximo mês"><svg class="i" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
   </div>
+  <div id="iAccs" class="accs" aria-label="Patrimônio por investimento"></div>
   <button id="iSaldo" type="button" class="primary inv-add">＋ Saldo da semana</button>
   <div id="iCards" class="hero"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   <div id="iBody"></div>
@@ -2073,9 +2074,9 @@
       return b;
     };
     const acts = node('span', '', 'abt');
-    acts.append(btn('⚖️ Ajustar', 'aj', `Ajustar ${name}`, adjust));
+    if (adjust) acts.append(btn('⚖️ Ajustar', 'aj', `Ajustar ${name}`, adjust));
     if (pay) acts.append(btn('✓ Pagar', 'aj pg', `Pagar fatura de ${name}`, pay));
-    c.append(top, node('span', label, 'al'), node('span', reais(main), 'ab'), acts, foot);
+    c.append(top, node('span', label, 'al'), node('span', reais(main), 'ab'), ...(acts.childNodes.length ? [acts] : []), foot);
     c.setAttribute('aria-label', `${name}: ${label} ${reais(main)}. Ver lançamentos`);
     c.addEventListener('click', open);
     c.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); open(); } });
@@ -3613,6 +3614,7 @@
   function renderInvest() {
     if (!state) return;
     $('iSaldo').disabled = !invData;
+    $('iAccs').replaceChildren();
     if (invErr) {
       $('iCards').replaceChildren();
       $('iBody').replaceChildren(rBox('Não foi possível carregar', node('p', invErr, 'muted'), button('Tentar de novo', 'primary', () => loadInvest(true))));
@@ -3642,7 +3644,13 @@
     const yLucro = ytd.reduce((s, x) => s + x.lucro, 0), yPct = compound(ytd.map(x => x.pct));
     const pick = mes => { $('iMonth').value = mes; renderInvest(); };
     const total = d.inst.reduce((s, x) => s + x.saldo, 0);
-    const lastDate = d.inst.filter(x => x.saldo > 0).map(x => x.data).sort().pop();
+    // Carrossel: patrimônio por investimento (cor do banco), do maior para o menor; tocar abre o saldo da semana nele.
+    $('iAccs').replaceChildren(...invActive().sort((a, b) => b.saldo - a.saldo).map(x => {
+      const mes = cur.por[x.nome], y = ytd.reduce((s, z) => s + ((z.por[x.nome] || [])[1] || 0), 0);
+      return accCard(x.nome, '📈', x.data ? `Atual • informado em ${br(x.data)}` : 'Saldo atual', x.saldo, [
+        ['Do total', pctTxt(total ? x.saldo / total : 0).replace('+', '')], [`Mês`, signed(mes ? mes[1] : 0)], [year, signed(y)]
+      ], () => openSaldo(x.nome));
+    }));    const lastDate = d.inst.filter(x => x.saldo > 0).map(x => x.data).sort().pop();
     const cards = [
       ['💰', 'Patrimônio hoje', total, lastDate ? `último saldo informado em ${br(lastDate)}` : '', 'wide big'],
       ['📈', `Rendimento ${brMonth(m)}`, cur.lucro, pctTxt(cur.pct), cur.lucro < 0 ? 'bad' : 'good'],
@@ -3765,7 +3773,8 @@
     });
     $('salTotal').textContent = n ? `Patrimônio com estes saldos: ${reais(sum)}.` : '';
   }
-  $('iSaldo').addEventListener('click', () => {
+  $('iSaldo').addEventListener('click', () => openSaldo());
+  function openSaldo(focus) {
     if (!invData) return;
     sal.reset();
     sal.elements.namedItem('data').value = state.hoje;
@@ -3784,7 +3793,9 @@
     if (!invActive().length) $('salRows').append(empty('💤', 'Nenhuma instituição com saldo. Lance uma 📈 Aplicação primeiro.'));
     salPreview();
     openDialog($('salDlg'));
-  });
+    const fi = focus && [...sal.querySelectorAll('.sal-row')].find(r => r.dataset.inst === focus);
+    if (fi) fi.querySelector('input').focus();
+  }
   sal.addEventListener('input', salPreview);
   sal.addEventListener('submit', event => {
     event.preventDefault();
