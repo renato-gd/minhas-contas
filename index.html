@@ -3394,7 +3394,7 @@
     const opcoes = inicial || ids.length ? { recorrencias: !!inicial, ids } : null;
     const result = await call('carregar', from, base, to, opcoes);
     if (!result || result.versao !== VERSAO) {
-      throw new Error((HOSTED ? 'O Code.gs publicado e o index.html do GitHub estão em versões diferentes. Atualize os dois. ' : '') +
+      throw new Error((HOSTED ? `O Code.gs publicado (versão ${result && result.versao || '?'}) e o index.html do GitHub (versão ${VERSAO}) estão em versões diferentes. Atualize os dois. ` : '') +
         'O Code.gs publicado está desatualizado em relação a este app. No Apps Script, substitua TODO o conteúdo ' +
         'do arquivo .gs pelo Code.gs novo (deve existir um único arquivo .gs), salve e publique em Gerenciar implantações › ' +
         'Editar › Nova versão.');
