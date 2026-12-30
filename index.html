@@ -766,6 +766,8 @@
             <small>Parte de cada pessoa (total, somando as parcelas). O resto é seu.</small>
             <div id="shares"></div>
           </div>
+          <label class="fld" id="cobBox" hidden><span class="lbl">📅 Cobrar das pessoas em</span><select name="cobranca"></select>
+            <small id="cobHint">Só muda o mês da dívida no saldo das pessoas. O cartão, a conta e o seu gasto não mudam.</small></label>
         </div>
       </details>
       <p id="mine" class="mine"></p>
@@ -970,7 +972,14 @@
       <li>Despesa pendente (não paga): <span class="path">✓ Efetivar (pagar)</span> confirma o pagamento e lança no saldo.</li></ol>
     <div class="ex"><b>Saldo hoje</b> = recebido − efetivados. <b>A efetivar</b> mostra o que ainda vai entrar e o saldo final se tudo for efetivado.
       Efetivou por engano? <span class="path">↶ Desfazer efetivação</span> (ou desligue "Efetivado" no lançamento).</div>
-  </div></details>  <details class="more"><summary><span class="sic">🎁</span><span>Gasto meu que não sai da minha conta (pago com o saldo da pessoa)</span></summary><div class="more-body">
+  </div></details>
+  <details class="more"><summary><span class="sic">📅</span><span>Cobrar a pessoa em outro mês (antes ou depois da fatura)</span></summary><div class="more-body">
+    <ol><li>Ao lançar com pessoa (rateio ou "Todo de…"), em <span class="path">👥 De quem é? › 📅 Cobrar das pessoas em</span> escolha o mês.</li>
+      <li>A parte delas entra no saldo no <b>dia 1 desse mês</b> (ou na data da compra, se for o mesmo mês). Parcelado: as seguintes, uma por mês.</li>
+      <li>Já lançado? Em <span class="path">Pessoas</span> toque <span class="path">📅 Mudar mês</span> no item (só esta parcela ou as próximas). <span class="path">↶ Voltar ao padrão</span> desfaz.</li></ol>
+    <div class="ex">Ex.: compra da Mãe no cartão com fatura de fevereiro, mas ela te paga em janeiro → cobre em 01. <b>O cartão, a fatura e o seu gasto não mudam</b>: só o mês no saldo dela.</div>
+      </div></details>
+      <details class="more"><summary><span class="sic">🎁</span><span>Gasto meu que não sai da minha conta (pago com o saldo da pessoa)</span></summary><div class="more-body">
     <ol><li><span class="path">Lançar › 💸 Despesa</span>, categoria do gasto (ex.: Presentes).</li>
       <li>Em <b>Pagar com</b>, escolha <span class="path">👤 Saldo de Kátia</span> (ou Pai).</li>
       <li>Conta como <b>gasto seu</b>, não sai de nenhuma conta e <b>abate o que ela te deve</b>.</li></ol>
@@ -1143,6 +1152,24 @@
     </div>
   </form>
 </dialog>
+<dialog id="cobDlg" aria-labelledby="cobTitle">
+  <form id="cob">
+    <div class="sheet-head"><h2 id="cobTitle">📅 Mês da cobrança</h2><button type="button" class="round" data-close aria-label="Fechar">✕</button></div>
+    <p class="sheet-info" id="cobInfo"></p>
+    <div class="box">
+      <label class="fld"><span class="lbl">Cobrar no mês</span><input name="mes" type="month" required></label>
+      <label class="fld" id="cobScope"><span class="lbl">Aplicar em</span><select name="escopo">
+        <option value="esta">Só esta parcela</option><option value="proximas">Esta e as próximas parcelas</option></select></label>
+      <p id="cobNote" class="adj-diff muted"></p>
+    </div>
+    <p class="dlg-status" role="status" aria-live="polite"></p>
+    <div class="sheet-actions">
+      <button class="primary" type="submit">✓ Mover cobrança</button>
+      <button type="button" class="ghost" id="cobReset">↶ Voltar ao padrão</button>
+      <button type="button" class="ghost" data-close>Cancelar</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="apiDlg" aria-labelledby="apiTitle">
   <form id="api">
     <div class="sheet-head"><h2 id="apiTitle">🔗 Conectar à planilha</h2><button type="button" class="round" data-close aria-label="Fechar">✕</button></div>
@@ -1185,7 +1212,7 @@
   let reuseId;
   let loadVersion = 0;
   // Deve ser igual a VERSAO no Code.gs.
-  const VERSAO = '2026-12-29s';
+  const VERSAO = '2026-12-29t';
   let dueTouched = false;
   let paidTouched = false;
   let editing;
@@ -1365,6 +1392,7 @@
       text = `Entra na fatura de ${brMonth(first)} (vence ${br(dayIn(first, card.vencimento))}). Não sai da conta agora.`;
       if (field('dono').value && field('dono').value !== NAO || $('shares').children.length) {
         text += field('pago').checked ? ' Efetivado já: a parte das pessoas entra no saldo delas agora.'
+          : field('cobranca').value && !field('cobranca').disabled ? ` A parte das pessoas é cobrada em ${brMonth(field('cobranca').value)}.`
           : ' A parte das pessoas entra no saldo delas no vencimento da fatura (ou ao efetivar em Pessoas).';
       }
     } else if (k === 'Despesa' && field('meio').value.startsWith('pessoa:')) {
@@ -1381,7 +1409,38 @@
         : `Fica pendente (vence ${br(due)}): dê baixa em Pendências quando ${k === 'Despesa' ? 'pagar' : 'receber'}.`;
     }
     $('hint').textContent = text;
+    syncCob();
     syncSums();
+  }
+  // "Cobrar das pessoas em": mês em que a parte das pessoas (rateio ou gasto todo de alguém) entra no saldo delas,
+  // quando diferente da fatura/vencimento. Opções: do mês da compra até um mês depois do padrão.
+  let cobKey = '';
+  function syncCob() {
+    const k = kind(), date = field('data').value, dono = field('dono').value, sel = field('cobranca');
+    let base = '';
+    if (state && date && k === 'Cartão') {
+      const card = state.cartoes.find(c => 'cartao:' + c.nome === field('meio').value);
+      base = card ? field('competencia').value || firstInvoice(date, card) : '';
+    } else if (state && date && k === 'Despesa') base = (field('vencimento').value || date).slice(0, 7);
+    const show = !!base && field('repetir').value !== 'fixa' && (dono ? dono !== NAO : $('shares').children.length > 0);
+    $('cobBox').hidden = !show;
+    sel.disabled = !show;
+    if (!show) return;
+    const key = base + '|' + date.slice(0, 7) + '|' + k;
+    if (key !== cobKey) {
+      cobKey = key;
+      const keep = sel.value;
+      const start = date.slice(0, 7);
+      const months = [];
+      for (let m = start; m <= shift(base, 1) || m <= shift(start, 2); m = shift(m, 1)) if (m !== base) months.push(m);
+      sel.replaceChildren(new Option(`${k === 'Cartão' ? 'Junto com a fatura' : 'No vencimento'} (${brMonth(base)})`, ''),
+        ...months.map(m => new Option(`${brMonth(m)}${m < base ? ' (antes)' : ' (depois)'}`, m)));
+      sel.value = months.includes(keep) ? keep : '';
+    }
+    const m = sel.value;
+    $('cobHint').textContent = m ? `A parte das pessoas entra no saldo delas em ${m === date.slice(0, 7) ? br(date) : '01/' + m.slice(5) + '/' + m.slice(0, 4)}` +
+      `${field('repetir').value === 'parcelada' ? ' (parcelas seguintes, um mês depois da outra)' : ''}. O cartão, a conta e o seu gasto não mudam.`
+      : 'Só muda o mês da dívida no saldo das pessoas. O cartão, a conta e o seu gasto não mudam.';
   }
   function syncPaid() {
     // Cartão efetiva sozinho no vencimento da fatura: "Efetivado" só ligado à mão.
@@ -1616,6 +1675,7 @@
   }
   function preview() {
     syncSums();
+    syncCob();
     const total = asCents(field('valor').value);
     const sumOn = isSum(field('valor').value);
     $('sumHint').hidden = !sumOn;
@@ -2116,6 +2176,16 @@
       status(text);
     });
   });
+  $('cob').addEventListener('input', cobNote);
+  $('cob').addEventListener('submit', event => {
+    event.preventDefault();
+    const m = $('cob').elements.mes.value;
+    if (busy || !charging) return;
+    if (!m) return status('Escolha o mês.', true);
+    if (m < charging.i.data.slice(0, 7)) return status('A cobrança não pode ser antes do mês da compra.', true);
+    moveCharge(m);
+  });
+  $('cobReset').addEventListener('click', () => { if (!busy && charging) moveCharge(''); });
   function renderAccs() {
     const r = state, past = r.ate < r.hoje.slice(0, 7);
     const accs = r.balances.map(a => accCard(a.name, '🏦', 'Saldo hoje', a.balance, [
@@ -2469,12 +2539,14 @@
     const top = node('div', '', 'due-top');
     const body = node('span', '', 'body');
     body.append(node('span', i.descricao, 'ttl'),
-      node('span', `${br(i.data).slice(0, 5)} • ` + (i.cartao ? `💳 ${i.cartao} • fatura ${brMonth(i.mes)}`
+      node('span', `${br(i.data).slice(0, 5)} • ` + (i.cartao ? `💳 ${i.cartao} • fatura ${brMonth(i.fatura || i.mes)}`
+        : i.cobranca ? `${i.conta} • vence ${brMonth(i.fatura)}`
         : `${i.conta} • ${i.receita ? 'recebe' : 'vence'} ${br(i.vencimento)}`), 'sub'));
     const tags = node('span', '', 'tags');
     if (i.parcela) tags.append(node('span', i.parcela, 'badge gray'));
-    if (i.pendente) tags.append(node('span', i.cartao ? `A efetivar em ${br(i.vencimento).slice(0, 5)}`
-      : i.receita ? 'A efetivar (não recebido)' : 'A efetivar (não pago)', 'badge' + (!i.cartao && i.vencimento < state.hoje ? ' late' : '')));
+    if (i.cobranca) tags.append(node('span', `📅 cobrado em ${brMonth(i.cobranca)}`, 'badge gray'));
+    if (i.pendente) tags.append(node('span', i.cartao || i.cobranca ? `A efetivar em ${br(i.vencimento).slice(0, 5)}`
+      : i.receita ? 'A efetivar (não recebido)' : 'A efetivar (não pago)', 'badge' + (!i.cartao && !i.cobranca && i.vencimento < state.hoje ? ' late' : '')));
     else tags.append(node('span', i.antecipado ? '✓ Efetivado antes' : '✓ Efetivado', 'badge ok'));
     body.append(tags);
     const val = node('span', '', 'val');
@@ -2500,7 +2572,7 @@
         });
         actions.append(adv);
       }
-    } else if (i.pendente) {
+    } else if (i.pendente && !i.cobranca) {
       // Despesa/receita pendente: efetivar = confirmar o pagamento/recebimento (data e valor que saíram/entraram).
       actions.append(button(i.receita ? '✓ Efetivar (receber)' : '✓ Efetivar (pagar)', 'primary', () => {
         const e = state && state.pendentes.find(same);
@@ -2516,8 +2588,36 @@
       actions.append(button('↶ Desfazer efetivação', 'ghost', () => run(() => change({ lote: i.lote, parcela: i.parcela, escopo: 'esta', campos: { pago: false } },
         () => p.eu ? 'Voltou a pendente: efetiva no vencimento da fatura.' : `Voltou a pendente: entra no saldo de ${p.pessoa} no vencimento da fatura.`))));
     }
+    // Mover a dívida da pessoa para outro mês (só no saldo dela; o cartão/conta e o meu gasto não mudam).
+    if (!p.eu && !i.receita && i.fatura && p.pessoa !== NAO) actions.append(button('📅 Mudar mês', 'ghost', () => openCharge(p, i)));
     if (actions.children.length) box.append(actions);
     return box;
+  }
+  let charging = null;
+  function openCharge(p, i) {
+    charging = { p, i };
+    const f = $('cob');
+    f.reset();
+    f.elements.mes.min = i.data.slice(0, 7);
+    f.elements.mes.value = i.mes;
+    $('cobScope').hidden = !i.parcela;
+    $('cobInfo').textContent = `${i.descricao}${i.parcela ? ' • parcela ' + i.parcela : ''} • ${reais(i.valor)} de ${p.pessoa}. ` +
+      `Padrão: ${i.cartao ? 'fatura' : 'vencimento'} de ${brMonth(i.fatura)}.`;
+    $('cobReset').hidden = !i.cobranca;
+    cobNote();
+    openDialog($('cobDlg'));
+  }
+  function cobNote() {
+    const m = $('cob').elements.mes.value, i = charging && charging.i;
+    $('cobNote').textContent = !i || !m ? '' : m === i.fatura ? 'Mesmo mês do padrão: volta a acompanhar a fatura/vencimento.'
+      : `Entra no saldo de ${charging.p.pessoa} em ${m === i.data.slice(0, 7) ? br(i.data) : '01/' + m.slice(5) + '/' + m.slice(0, 4)}. O cartão, a conta e o seu gasto não mudam.`;
+  }
+  function moveCharge(mes) {
+    const { p, i } = charging;
+    const escopo = i.parcela ? $('cob').elements.escopo.value : 'esta';
+    run(() => change({ lote: i.lote, parcela: i.parcela, escopo, campos: { cobranca: mes === i.fatura ? '' : mes, cobrancaPessoa: p.pessoa } },
+      r => `Cobrança de ${p.pessoa} ${mes && mes !== i.fatura ? 'movida para ' + brMonth(mes) : 'voltou ao padrão'}` +
+        (r.quantidade > 1 ? ` (${r.quantidade} parcelas).` : '.')));
   }
   // "Só este mês" (aba Pessoas): lista e extrato mostram só os itens e recebimentos do mês escolhido.
   const onlyMonth = () => $('pOnlyMonth').checked;
@@ -3373,7 +3473,7 @@
   async function run(work) {
     if (busy) return;
     busy = true;
-    const forms = [form, edit, $('pay'), $('adj'), $('inv')];
+    const forms = [form, edit, $('pay'), $('adj'), $('inv'), $('cob')];
     forms.forEach(f => { f.inert = true; });
     syncButtons();
     try { await work(); } catch (error) { showError(error); }
@@ -3542,6 +3642,7 @@
     hint();
   });
   field('vencimento').addEventListener('change', () => { dueTouched = true; syncPaid(); hint(); });
+  ['competencia', 'cobranca'].forEach(n => field(n).addEventListener('change', hint));
   field('pago').addEventListener('change', () => { paidTouched = true; hint(); });
   edit.addEventListener('input', editPreview);
   edit.querySelectorAll('[name="escopo"]').forEach(r => r.addEventListener('change', scopeHint));
